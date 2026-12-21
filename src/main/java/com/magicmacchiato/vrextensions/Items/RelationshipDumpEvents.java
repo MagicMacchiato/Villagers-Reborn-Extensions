@@ -1,5 +1,6 @@
 package com.magicmacchiato.vrextensions.Items;
 
+import com.magicmacchiato.vrextensions.Features.FoodHolder;
 import com.magicmacchiato.vrextensions.Features.RelationshipHolder;
 import com.magicmacchiato.vrextensions.Features.RelationshipStatusData;
 import net.minecraft.network.chat.Component;
@@ -49,6 +50,10 @@ public class RelationshipDumpEvents {
         UUID id = villager.getUUID();
         player.sendSystemMessage(Component.literal("== Relationships of " + villager.getName().getString()
                 + " (" + id + ") =="));
+        if (villager instanceof FoodHolder foodHolder) {
+            player.sendSystemMessage(Component.literal("Hunger: " + foodHolder.getVrFood().getFoodLevel()
+                    + "/20, saturation " + String.format("%.1f", foodHolder.getVrFood().getSaturationLevel())));
+        }
 
         Map<UUID, RelationshipStatusData> outgoing = holder.getVrRelationship().all();
         player.sendSystemMessage(Component.literal("Thinks of others (" + outgoing.size() + "):"));

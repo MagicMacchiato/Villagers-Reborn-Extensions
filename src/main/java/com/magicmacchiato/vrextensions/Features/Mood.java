@@ -4,12 +4,12 @@ import com.javic.slimpatch.entity.VillagerPersonality;
 import com.magicmacchiato.vrextensions.Dialogue.Semantic;
 import com.magicmacchiato.vrextensions.Enums.Emotion;
 import com.magicmacchiato.vrextensions.Utils.NamedVector;
-import com.magicmacchiato.vrextensions.Utils.Random;
 import com.magicmacchiato.vrextensions.Utils.Vectors;
 import com.magicmacchiato.vrextensions.VillagersRebornExtensionsMod;
 
 import static com.magicmacchiato.vrextensions.VillagersRebornExtensionsMod.LOGGER;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.food.FoodProperties;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -26,9 +26,8 @@ import java.util.Map;
 import java.util.UUID;
 
 public class Mood {
-    private static final String POSITIVENESS_KEY = "vrextensions:mood.positiveness";
-    private static final String EAGERNESS_KEY = "vrextensions:mood.eagerness";
-    private static final String SECURITY_KEY = "vrextensions:mood.security";
+    /** NBT key of one axis is this prefix plus its name in {@link Vectors#MOODS}. */
+    private static final String KEY_PREFIX = "vrextensions:mood.";
 
     /** Largest allowed magnitude of a single personality reaction value in the JSON (values above 1 amplify). */
     public static final float REACTION_LIMIT = 2.0f;
@@ -125,41 +124,47 @@ public class Mood {
     /** MOCK - scales the raw drop down to the +-MOOD_LIMIT range. */
     public static final float SECURITY_SCALE = 0.1f;
 
-    private float positiveness;
-    private float eagerness;
-    private float security;
+    /** One value per {@link Vectors#MOODS} axis, each kept within +-MOOD_LIMIT by {@link #add}. */
+    private NamedVector.Vector values;
 
     public Mood(float positiveness, float eagerness, float security) {
-        this.positiveness = positiveness;
-        this.eagerness = eagerness;
-        this.security = security;
+        this.values = Vectors.MOOD_VECTOR.newVector(new float[]{positiveness, eagerness, security});
     }
 
     public Mood() {
         this(0f, 0f, 0f);
     }
 
+    /** A copy of the current values; changing it does not change the mood. */
+    public NamedVector.Vector getValues() {
+        return this.values.copy();
+    }
+
     public float getPositiveness() {
-        return this.positiveness;
+        return this.values.at(Vectors.POSITIVENESS);
     }
 
     public float getEagerness() {
-        return this.eagerness;
+        return this.values.at(Vectors.EAGERNESS);
     }
 
-    public float getSecurity() {return this.security;}
+    public float getSecurity() {
+        return this.values.at(Vectors.SECURITY);
+    }
 
     /** Positiveness + eagerness + security. */
     public float total() {
-        return this.positiveness + this.eagerness + this.security;
+        return this.values.sum();
     }
 
-    public void setPositiveness(float value) {this.positiveness = value;}
+    /** Adds a change to the mood, each axis clamped to +-MOOD_LIMIT. */
+    public void add(NamedVector.Vector delta) {
+        this.values = this.values.plus(delta).clamp(-MOOD_LIMIT, MOOD_LIMIT);
+    }
 
-    public void setEagerness(float value) {this.eagerness = value;}
-
-    public void setSecurity(float security) {
-        this.security = security;
+    /** A mood change in {@link Vectors#MOODS} order. */
+    private static NamedVector.Vector delta(float positiveness, float eagerness, float security) {
+        return Vectors.MOOD_VECTOR.newVector(new float[]{positiveness, eagerness, security});
     }
 
     /** Reaction of a personality to a dialogue's semantics: dot(personality reaction, semantic). */
@@ -169,32 +174,13 @@ public class Mood {
         return reaction.dot(semantic.getVector());
     }
 
-    /** Chance per tick, per axis, that the axis decays one step toward 0 (0.01 = on average once per 100 ticks). */
-    public static final float DECAY_CHANCE = 0.01f;
-    /** MOCK - flat decay step for every personality; meant to become personality-based. */
-    public static final float DECAY_STEP = 0.1f;
+    /** MOCK - mood lost per turn for the normalized hunger lost in it, per {@link Vectors#MOODS} axis. */
+    private static final NamedVector.Vector HUNGER_DECAY_WEIGHT =
+            Vectors.MOOD_VECTOR.newVector(new float[]{0.6f, 0.3f, 0.5f});
 
-    /**
-     * One tick of decay: each axis independently has a {@link #DECAY_CHANCE} to move {@link #DECAY_STEP} toward 0
-     * (snapping to exactly 0 when closer than a step, so values converge to 0 without overshooting).
-     *
-     * @return true if any axis changed
-     */
-    public boolean decayTick(net.minecraft.util.RandomSource random) {
-        float p = decayAxis(this.positiveness, random);
-        float e = decayAxis(this.eagerness, random);
-        float s = decayAxis(this.security, random);
-        boolean changed = p != this.positiveness || e != this.eagerness || s != this.security;
-        this.positiveness = p;
-        this.eagerness = e;
-        this.security = s;
-        return changed;
-    }
-
-    private static float decayAxis(float value, net.minecraft.util.RandomSource random) {
-        if (value == 0f || Float.isNaN(value) || !Random.chance(random, DECAY_CHANCE)) return value;
-        if (Math.abs(value) <= DECAY_STEP) return 0f;
-        return value > 0f ? value - DECAY_STEP : value + DECAY_STEP;
+    /** {@code mood - HUNGER_DECAY_WEIGHT * (hungerLost / 20)}, each axis clamped to +-MOOD_LIMIT. */
+    public void applyHungerDecay(int hungerLost) {
+        add(HUNGER_DECAY_WEIGHT.scale(-hungerLost * HUNGER_NORMALIZER));
     }
 
     /**
@@ -203,9 +189,7 @@ public class Mood {
      */
     public void applyReaction(float reaction) {
         if (Float.isNaN(reaction)) return;
-        this.positiveness = clamp(this.positiveness + reaction * POSITIVENESSS_SCALE);
-        this.eagerness = clamp(this.eagerness + reaction * EAGERNESS_SCALE);
-        this.security = clamp(this.security + reaction * CONVERSATION_SECURITY_SCALE);
+        add(delta(reaction * POSITIVENESSS_SCALE, reaction * EAGERNESS_SCALE, reaction * CONVERSATION_SECURITY_SCALE));
     }
 
     /**
@@ -214,11 +198,24 @@ public class Mood {
      */
     public void applyInterest(float matchSum) {
         if (Float.isNaN(matchSum)) return;
-        this.eagerness = clamp(this.eagerness + matchSum * EAGERNESS_SCALE);
+        add(delta(0f, matchSum * EAGERNESS_SCALE, 0f));
     }
 
-    private static float clamp(float value) {
-        return Math.max(-MOOD_LIMIT, Math.min(MOOD_LIMIT, value));
+    /** MOCK - weights of the food transform, per {@link Vectors#FOOD} element. No bias vector yet. */
+    private static final NamedVector.Vector FOOD_WEIGHT =
+            Vectors.FOOD_VECTOR.newVector(new float[]{0.8f, 0.7f, 0.3f});
+    /** Normalizes hunger and saturation by the vanilla maximum of 20. */
+    private static final float HUNGER_NORMALIZER = 1f / 20f;
+
+    /**
+     * Applies a meal to the mood: {@code FOOD_WEIGHT.matmul(<saturation, 0, hunger> / 20)}. Uses the food's own values,
+     * whatever the villager had room for. Preference is 0 until favorite food exists.
+     */
+    public void applyFood(FoodProperties meal) {
+        NamedVector.Vector food = Vectors.FOOD_VECTOR
+                .newVector(new float[]{meal.saturation(), 0f, meal.nutrition()})
+                .scale(HUNGER_NORMALIZER);
+        add(FOOD_WEIGHT.matmul(food));
     }
 
     /**
@@ -247,32 +244,27 @@ public class Mood {
 
     /** Raises security by the gain for this heal, clamped to +-MOOD_LIMIT. */
     public void applyHeal(float healed, float maxHealth, float currentHealth) {
-        float value = this.security + securityGain(healed, maxHealth, currentHealth);
-        this.security = Math.max(-MOOD_LIMIT, Math.min(MOOD_LIMIT, value));
+        add(delta(0f, 0f, securityGain(healed, maxHealth, currentHealth)));
     }
 
     /** Lowers security by the drop for this hit, clamped to +-MOOD_LIMIT. */
     public void applyDamage(float damage, float maxHealth, float currentHealth) {
-        float value = this.security - securityDrop(damage, maxHealth, currentHealth);
-        this.security = Math.max(-MOOD_LIMIT, Math.min(MOOD_LIMIT, value));
+        add(delta(0f, 0f, -securityDrop(damage, maxHealth, currentHealth)));
     }
 
     /** Console line after a mood update: {@code <npc_uuid>: positiveness: <p>, security: <s>, emotion: <e>}. */
     public void logState(UUID npcUuid) {
         VillagersRebornExtensionsMod.LOGGER.info("{}: positiveness: {}, eagerness: {}, security: {}, emotion: {}",
-                npcUuid, this.positiveness, this.eagerness, this.security,
-                Emotion.fromMood(this.positiveness, this.eagerness, this.security));
+                npcUuid, getPositiveness(), getEagerness(), getSecurity(),
+                Emotion.fromMood(getPositiveness(), getEagerness(), getSecurity()));
     }
 
     public void save(CompoundTag tag) {
-        tag.putFloat(POSITIVENESS_KEY, this.positiveness);
-        tag.putFloat(EAGERNESS_KEY, this.eagerness);
-        tag.putFloat(SECURITY_KEY, this.security);
+        for (String axis : Vectors.MOODS) tag.putFloat(KEY_PREFIX + axis, this.values.at(axis));
     }
 
     public void load(CompoundTag tag) {
-        this.positiveness = tag.contains(POSITIVENESS_KEY) ? tag.getFloat(POSITIVENESS_KEY) : 0f;
-        this.eagerness = tag.contains(EAGERNESS_KEY) ? tag.getFloat(EAGERNESS_KEY) : 0f;
-        this.security = tag.contains(SECURITY_KEY) ? tag.getFloat(SECURITY_KEY) : 0f;
+        // getFloat gives 0 for a missing key.
+        for (String axis : Vectors.MOODS) this.values.set(axis, tag.getFloat(KEY_PREFIX + axis));
     }
 }

@@ -62,6 +62,72 @@ public class NamedVector {
             return this.VECTOR[index];
         }
 
+        public void set(String name, float value) {
+            Integer index = NAME_MAP.get(name);
+            if (index == null) {
+                throw new IllegalArgumentException("Name not found in vector schema: " + name);
+            }
+            this.VECTOR[index] = value;
+        }
+
+        public Vector copy() {
+            return new Vector(this.VECTOR);
+        }
+
+        /** Element-wise {@code this + other}, as a new vector. */
+        public Vector plus(Vector other) {
+            requireSameDimension(other);
+            Vector result = new Vector();
+            for (int i = 0; i < DIMENSION; i++) result.VECTOR[i] = this.VECTOR[i] + other.VECTOR[i];
+            return result;
+        }
+
+        /** Element-wise {@code this - other}, as a new vector. */
+        public Vector minus(Vector other) {
+            requireSameDimension(other);
+            Vector result = new Vector();
+            for (int i = 0; i < DIMENSION; i++) result.VECTOR[i] = this.VECTOR[i] - other.VECTOR[i];
+            return result;
+        }
+
+        /**
+         * Applies this vector as weights to {@code value}: {@code diag(this) x value}, so element i of the result is
+         * {@code this[i] * value[i]}. Call as {@code weight.matmul(value)}. Neither input changes; the result uses the
+         * names of {@code value}.
+         */
+        public Vector matmul(Vector value) {
+            requireSameDimension(value);
+            Vector result = value.copy();
+            for (int i = 0; i < this.VECTOR.length; i++) result.VECTOR[i] *= this.VECTOR[i];
+            return result;
+        }
+
+        /** Every element times {@code factor}, as a new vector. */
+        public Vector scale(float factor) {
+            Vector result = new Vector();
+            for (int i = 0; i < DIMENSION; i++) result.VECTOR[i] = this.VECTOR[i] * factor;
+            return result;
+        }
+
+        /** Every element limited to {@code [min, max]}, as a new vector. */
+        public Vector clamp(float min, float max) {
+            Vector result = new Vector();
+            for (int i = 0; i < DIMENSION; i++) result.VECTOR[i] = Math.max(min, Math.min(max, this.VECTOR[i]));
+            return result;
+        }
+
+        public float sum() {
+            float sum = 0;
+            for (float value : this.VECTOR) sum += value;
+            return sum;
+        }
+
+        private void requireSameDimension(Vector other) {
+            if (this.VECTOR.length != other.VECTOR.length) {
+                throw new IllegalArgumentException("Vector dimensions do not match.");
+            }
+        }
+
         public float dot(Vector other) {
             if (this.VECTOR.length != other.VECTOR.length) {
                 throw new IllegalArgumentException("Vector dimensions do not match.");

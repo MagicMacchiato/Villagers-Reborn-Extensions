@@ -3,6 +3,7 @@ package com.magicmacchiato.vrextensions.Mixins;
 
 import com.javic.slimpatch.entity.FemaleVillagerEntity;
 import com.javic.slimpatch.entity.MaleVillagerEntity;
+import com.magicmacchiato.vrextensions.Features.FoodHolder;
 import com.magicmacchiato.vrextensions.Features.InterestHolder;
 import com.magicmacchiato.vrextensions.Features.Mood;
 import com.magicmacchiato.vrextensions.Features.MoodHolder;
@@ -14,6 +15,7 @@ import com.magicmacchiato.vrextensions.Features.VillagerRelationship;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.food.FoodData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin({FemaleVillagerEntity.class, MaleVillagerEntity.class})
-public class VillagerEntityMixin implements MoodHolder, RelationshipHolder, InterestHolder, TalkCooldownHolder {
+public class VillagerEntityMixin implements MoodHolder, RelationshipHolder, InterestHolder, TalkCooldownHolder, FoodHolder {
     @Unique
     private final Mood mood = new Mood();
 
@@ -45,6 +47,18 @@ public class VillagerEntityMixin implements MoodHolder, RelationshipHolder, Inte
     @Override
     public VillagerInterests getVrInterests() {
         return this.interests;
+    }
+
+    // Own sub-tag: FoodData's "foodLevel" keys sit next to vanilla's "FoodLevel" (breeding reserve) otherwise.
+    @Unique
+    private static final String FOOD_KEY = "vrextensions:food";
+
+    @Unique
+    private final FoodData food = new FoodData();
+
+    @Override
+    public FoodData getVrFood() {
+        return this.food;
     }
 
     @Unique
@@ -92,6 +106,9 @@ public class VillagerEntityMixin implements MoodHolder, RelationshipHolder, Inte
         this.mood.save(tag);
         this.relationship.save(tag);
         this.interests.save(tag);
+        CompoundTag foodTag = new CompoundTag();
+        this.food.addAdditionalSaveData(foodTag);
+        tag.put(FOOD_KEY, foodTag);
         tag.putLong(NEXT_TALK_KEY, this.nextTalk);
         tag.putLong(TALK_DAY_KEY, this.talkDay);
         tag.putInt(TALK_COUNT_KEY, this.talkCount);
@@ -106,6 +123,7 @@ public class VillagerEntityMixin implements MoodHolder, RelationshipHolder, Inte
         this.mood.load(tag);
         this.relationship.load(tag);
         this.interests.load(tag);
+        this.food.readAdditionalSaveData(tag.getCompound(FOOD_KEY)); // stays full if absent
         this.nextTalk = tag.getLong(NEXT_TALK_KEY); // 0 (ready) if absent
         this.talkDay = tag.getLong(TALK_DAY_KEY);
         this.talkCount = tag.getInt(TALK_COUNT_KEY);
