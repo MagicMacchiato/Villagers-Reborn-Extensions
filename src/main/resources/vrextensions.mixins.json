@@ -4,7 +4,6 @@
   "package": "com.magicmacchiato.vrextensions.Mixins",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "VillagerEntityMixin",
     "VillagerBrainMixin"
   ],
   "client": [

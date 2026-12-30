@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class NamedVector {
     private final Map<String, Integer> NAME_MAP;
     private final int DIMENSION;
+    private final String[] NAMES;
 
     public NamedVector(String[] names) {
         if (names == null) {
@@ -19,9 +20,26 @@ public class NamedVector {
         }
         NAME_MAP = new ConcurrentHashMap<>();
         this.DIMENSION = names.length;
+        this.NAMES = names.clone();
         for (int i = 0; i < this.DIMENSION; i++) {
             NAME_MAP.put(names[i], i);
         }
+    }
+
+    public int dimension() {
+        return this.DIMENSION;
+    }
+
+    public String name(int index) {
+        return this.NAMES[index];
+    }
+
+    public int indexOf(String name) {
+        Integer index = NAME_MAP.get(name);
+        if (index == null) {
+            throw new IllegalArgumentException("Name not found in vector schema: " + name);
+        }
+        return index;
     }
 
     public Vector newVector() {
@@ -48,6 +66,11 @@ public class NamedVector {
         public Vector(float[] values) {
             this.VECTOR = new float[DIMENSION];
             System.arraycopy(values, 0, this.VECTOR, 0, Math.min(values.length, DIMENSION));
+        }
+
+        /** The names this vector was made with. */
+        public NamedVector schema() {
+            return NamedVector.this;
         }
 
         public float at(int index) {

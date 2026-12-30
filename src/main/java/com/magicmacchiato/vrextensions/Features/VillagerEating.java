@@ -1,7 +1,10 @@
 package com.magicmacchiato.vrextensions.Features;
 
 import com.javic.slimpatch.entity.VillagerEquipmentHolder;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
+import com.magicmacchiato.vrextensions.Features.Mood.MoodSync;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 
@@ -15,11 +18,11 @@ public final class VillagerEating {
      */
     public static void eat(Villager villager, FoodProperties meal) {
         if (villager.level().isClientSide) return;
-        if (!(villager instanceof FoodHolder foodHolder) || !(villager instanceof MoodHolder moodHolder)) return;
+        FoodData food = VillagerAttachments.food(villager);
+        Mood mood = VillagerAttachments.mood(villager);
+        if (food == null || mood == null) return;
 
-        foodHolder.getVrFood().eat(meal);
-
-        Mood mood = moodHolder.getVrMood();
+        food.eat(meal);
         mood.applyFood(meal);
         mood.logState(villager.getUUID());
         MoodSync.sendToDialoguePlayer(villager);
@@ -32,7 +35,8 @@ public final class VillagerEating {
      * villager's equipment menu). Meal side effects and leftovers such as bowls are ignored.
      */
     public static void eatFromHandForTesting(Villager villager) {
-        if (!(villager instanceof FoodHolder holder) || holder.getVrFood().getFoodLevel() > 10) return;
+        FoodData food = VillagerAttachments.food(villager);
+        if (food == null || food.getFoodLevel() > 10) return;
         if (!(villager instanceof VillagerEquipmentHolder equipment)) return;
 
         ItemStack held = villager.getMainHandItem();

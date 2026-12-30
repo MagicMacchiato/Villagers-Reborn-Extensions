@@ -6,9 +6,9 @@ import com.javic.slimpatch.entity.MaleVillagerEntity;
 import com.javic.slimpatch.entity.VillagerPersonality;
 import com.magicmacchiato.vrextensions.Dialogue.Dialogue;
 import com.magicmacchiato.vrextensions.Features.DialogueHearts;
-import com.magicmacchiato.vrextensions.Features.Mood;
-import com.magicmacchiato.vrextensions.Features.MoodHolder;
-import com.magicmacchiato.vrextensions.Features.MoodSync;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
+import com.magicmacchiato.vrextensions.Features.VillagerAttachments;
+import com.magicmacchiato.vrextensions.Features.Mood.MoodSync;
 import com.magicmacchiato.vrextensions.Features.VillagerInterests;
 import com.magicmacchiato.vrextensions.Utils.ConversationManager;
 import com.magicmacchiato.vrextensions.Utils.ReactionParticles;
@@ -20,13 +20,11 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import static com.magicmacchiato.vrextensions.VillagersRebornExtensionsMod.LOGGER;
 import static com.magicmacchiato.vrextensions.VillagersRebornExtensionsMod.MOD_ID;
 
 /** Client -> server: the player picked a dialogue node while talking to a villager. */
@@ -63,23 +61,24 @@ public record ChooseDialoguePacket(int entityId, String nodeId) implements Custo
             if (!Requirements.forPair(villager, player).test(node)) return;
 
             // What the choice changes in total (after clamping) is what the hearts are updated by.
-            float moodBefore = villager instanceof MoodHolder before ? before.getVrMood().total() : 0f;
+            Mood mood = VillagerAttachments.mood(villager);
+            float moodBefore = mood != null ? mood.total() : 0f;
 
             // Before the reaction, so its log and sync below include the new eagerness.
             VillagerInterests.hear(villager, node.conversationTopics());
 
             VillagerPersonality personality = villager instanceof MaleVillagerEntity male ? male.getPersonality()
                     : villager instanceof FemaleVillagerEntity female ? female.getPersonality() : null;
-            if (personality != null && villager instanceof MoodHolder holder) {
+            if (personality != null && mood != null) {
                 float reaction = Mood.reaction(personality, node.semantic());
-                holder.getVrMood().applyReaction(reaction);
+                mood.applyReaction(reaction);
                 ReactionParticles.spawn(player.serverLevel(), villager, reaction);
-                holder.getVrMood().logState(villager.getUUID());
+                mood.logState(villager.getUUID());
                 MoodSync.send(player, villager);
             }
 
-            if (villager instanceof MoodHolder after) {
-                DialogueHearts.apply(villager, player, after.getVrMood().total() - moodBefore);
+            if (mood != null) {
+                DialogueHearts.apply(villager, player, mood.total() - moodBefore);
             }
 
             // Mood and hearts have just changed, so evaluate the reply's requirements afterwards.

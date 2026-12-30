@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.magicmacchiato.vrextensions.Dialogue.Dialogue;
-import com.magicmacchiato.vrextensions.Features.Mood;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 import net.neoforged.fml.ModList;
 
 import java.io.IOException;

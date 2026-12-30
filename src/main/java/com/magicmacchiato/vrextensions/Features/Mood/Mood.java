@@ -1,4 +1,4 @@
-package com.magicmacchiato.vrextensions.Features;
+package com.magicmacchiato.vrextensions.Features.Mood;
 
 import com.javic.slimpatch.entity.VillagerPersonality;
 import com.magicmacchiato.vrextensions.Dialogue.Semantic;

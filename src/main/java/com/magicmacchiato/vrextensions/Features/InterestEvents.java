@@ -14,9 +14,9 @@ public class InterestEvents {
     @SubscribeEvent
     public void onJoin(EntityJoinLevelEvent event) {
         var entity = event.getEntity();
-        if (event.getLevel().isClientSide() || !(entity instanceof InterestHolder holder)) return;
-        VillagerInterests interests = holder.getVrInterests();
-        if (interests.isAssigned()) return;
+        if (event.getLevel().isClientSide()) return;
+        VillagerInterests interests = VillagerAttachments.interests(entity);
+        if (interests == null || interests.isAssigned()) return;
         interests.assignRandom(TopicPool.all(), entity.getRandom());
         LOGGER.info("{} is interested in {}", entity.getUUID(), interests.all());
     }

@@ -28,7 +28,7 @@ public final class VrVillagerPackages {
     /**
      * Vanilla 1.21.1 {@code VillagerGoalPackages.getCorePackage} without anything about jobs: no job-site validation,
      * competitor scan, job-site acquisition, walking to a potential job site, yielding a job site, nor assigning or
-     * resetting the profession. Home and meeting point acquisition stay. Plus our {@link RandomConversation}.
+     * resetting the profession. Home and meeting point acquisition stay. Plus our {@link DecideActions}.
      */
     public static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> corePackage(float speed) {
         return ImmutableList.of(
@@ -41,7 +41,7 @@ public final class VrVillagerPackages {
                 Pair.of(0, SetRaidStatus.create()),
                 Pair.of(1, new MoveToTargetSink()),
                 Pair.of(3, new LookAndFollowTradingPlayerSink(speed)),
-                Pair.of(4, new RandomConversation()),
+                Pair.of(4, new DecideActions()),
                 Pair.of(5, GoToWantedItem.create(speed, false, 4)),
                 Pair.of(10, AcquirePoi.create(p -> p.is(PoiTypes.HOME), MemoryModuleType.HOME, false, Optional.of((byte) 14))),
                 Pair.of(10, AcquirePoi.create(p -> p.is(PoiTypes.MEETING), MemoryModuleType.MEETING_POINT, true, Optional.of((byte) 14)))

@@ -2,7 +2,7 @@ package com.magicmacchiato.vrextensions.Dialogue;
 
 import com.google.gson.annotations.SerializedName;
 import com.magicmacchiato.vrextensions.Enums.RelationshipStatus;
-import com.magicmacchiato.vrextensions.Features.Mood;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 
 import javax.annotation.Nullable;
 import java.util.List;
