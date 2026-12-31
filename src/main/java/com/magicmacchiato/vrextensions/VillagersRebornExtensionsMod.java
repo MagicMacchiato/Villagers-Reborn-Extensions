@@ -1,5 +1,6 @@
 package com.magicmacchiato.vrextensions;
 
+import com.magicmacchiato.vrextensions.Features.Mood.MoodEvents;
 import com.magicmacchiato.vrextensions.Network.ModNetwork;
 import com.magicmacchiato.vrextensions.Utils.DialogueManager;
 import org.slf4j.Logger;
@@ -26,10 +27,13 @@ public class VillagersRebornExtensionsMod {
     public VillagersRebornExtensionsMod(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);
         ModNetwork.register(modEventBus);
+        com.magicmacchiato.vrextensions.Actions.VillagerActions.init(modEventBus);
+        com.magicmacchiato.vrextensions.Learning.Perceptions.init(modEventBus);
+        com.magicmacchiato.vrextensions.Features.VillagerAttachments.init(modEventBus);
         com.magicmacchiato.vrextensions.Items.ModItems.init();
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new com.magicmacchiato.vrextensions.Items.RelationshipDumpEvents());
-        NeoForge.EVENT_BUS.register(new com.magicmacchiato.vrextensions.Features.MoodEvents());
+        NeoForge.EVENT_BUS.register(new MoodEvents());
         NeoForge.EVENT_BUS.register(new com.magicmacchiato.vrextensions.Features.InterestEvents());
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }

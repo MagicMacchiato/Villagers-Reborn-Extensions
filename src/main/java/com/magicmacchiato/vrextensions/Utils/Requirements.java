@@ -7,8 +7,8 @@ import com.javic.slimpatch.entity.VillagerRelationshipData;
 import com.javic.slimpatch.entity.VillagerRelationshipStage;
 import com.magicmacchiato.vrextensions.Dialogue.Dialogue;
 import com.magicmacchiato.vrextensions.Enums.RelationshipStatus;
-import com.magicmacchiato.vrextensions.Features.Mood;
-import com.magicmacchiato.vrextensions.Features.MoodHolder;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
+import com.magicmacchiato.vrextensions.Features.VillagerAttachments;
 import com.magicmacchiato.vrextensions.Features.VillagerRelationship;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
@@ -27,7 +27,8 @@ public final class Requirements {
     public static Predicate<Dialogue> forPair(Villager villager, ServerPlayer player) {
         int hearts = hearts(villager, player);
         RelationshipStatus status = status(villager, player, hearts);
-        Mood mood = villager instanceof MoodHolder holder ? holder.getVrMood() : new Mood();
+        Mood stored = VillagerAttachments.mood(villager);
+        Mood mood = stored != null ? stored : new Mood();
         return node -> node.requirement().isMetBy(hearts, status, mood);
     }
 

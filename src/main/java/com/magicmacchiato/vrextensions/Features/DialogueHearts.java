@@ -5,6 +5,7 @@ import com.javic.slimpatch.entity.FemaleVillagerEntity;
 import com.javic.slimpatch.entity.MaleVillagerEntity;
 import com.javic.slimpatch.entity.VillagerRelationshipData;
 import com.javic.slimpatch.network.RelationshipSyncPacket;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -26,8 +27,8 @@ public final class DialogueHearts {
      */
     public static void applyBetweenVillagers(Villager listener, Villager speaker, float moodChange) {
         if (moodChange == 0f || !Float.isFinite(moodChange)) return;
-        if (!(listener instanceof RelationshipHolder holder)) return;
-        VillagerRelationship relationship = holder.getVrRelationship();
+        VillagerRelationship relationship = VillagerAttachments.relationship(listener);
+        if (relationship == null) return;
         UUID target = speaker.getUUID();
         float before = relationship.get(target);
         if (relationship.isGolden(target)) return;

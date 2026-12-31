@@ -2,7 +2,7 @@ package com.magicmacchiato.vrextensions.Network;
 
 import com.javic.slimpatch.dialogue.DialogueManager;
 import com.magicmacchiato.vrextensions.Dialogue.Dialogue;
-import com.magicmacchiato.vrextensions.Features.MoodSync;
+import com.magicmacchiato.vrextensions.Features.Mood.MoodSync;
 import com.magicmacchiato.vrextensions.Utils.ConversationManager;
 import com.magicmacchiato.vrextensions.Utils.Requirements;
 import net.minecraft.network.RegistryFriendlyByteBuf;

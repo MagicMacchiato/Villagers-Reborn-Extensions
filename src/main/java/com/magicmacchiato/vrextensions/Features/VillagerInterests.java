@@ -1,9 +1,11 @@
 package com.magicmacchiato.vrextensions.Features;
 
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 import com.magicmacchiato.vrextensions.Utils.Random;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -76,9 +78,11 @@ public class VillagerInterests {
     }
 
     /** The listener hears a line with these topics: its matching interests raise its eagerness. */
-    public static void hear(Object listener, Collection<String> lineTopics) {
-        if (listener instanceof InterestHolder interested && listener instanceof MoodHolder moody) {
-            moody.getVrMood().applyInterest(interested.getVrInterests().matchSum(lineTopics));
+    public static void hear(Entity listener, Collection<String> lineTopics) {
+        VillagerInterests interests = VillagerAttachments.interests(listener);
+        Mood mood = VillagerAttachments.mood(listener);
+        if (interests != null && mood != null) {
+            mood.applyInterest(interests.matchSum(lineTopics));
         }
     }
 

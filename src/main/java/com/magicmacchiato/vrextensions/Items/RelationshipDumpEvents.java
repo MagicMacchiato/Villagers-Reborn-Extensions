@@ -1,7 +1,8 @@
 package com.magicmacchiato.vrextensions.Items;
 
-import com.magicmacchiato.vrextensions.Features.RelationshipHolder;
 import com.magicmacchiato.vrextensions.Features.RelationshipStatusData;
+import com.magicmacchiato.vrextensions.Features.VillagerAttachments;
+import com.magicmacchiato.vrextensions.Features.VillagerRelationship;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.food.FoodData;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -38,27 +40,34 @@ public class RelationshipDumpEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel level)) return;
 
-        if (event.getTarget() instanceof Villager villager && villager instanceof RelationshipHolder holder) {
-            dump(player, level, villager, holder);
+        VillagerRelationship relationship = VillagerAttachments.relationship(event.getTarget());
+        if (event.getTarget() instanceof Villager villager && relationship != null) {
+            dump(player, level, villager, relationship);
         } else {
             player.sendSystemMessage(Component.literal("Not a villager with relationships."));
         }
     }
 
-    private static void dump(ServerPlayer player, ServerLevel level, Villager villager, RelationshipHolder holder) {
+    private static void dump(ServerPlayer player, ServerLevel level, Villager villager, VillagerRelationship relationship) {
         UUID id = villager.getUUID();
         player.sendSystemMessage(Component.literal("== Relationships of " + villager.getName().getString()
                 + " (" + id + ") =="));
+        FoodData food = VillagerAttachments.food(villager);
+        if (food != null) {
+            player.sendSystemMessage(Component.literal("Hunger: " + food.getFoodLevel()
+                    + "/20, saturation " + String.format("%.1f", food.getSaturationLevel())));
+        }
 
-        Map<UUID, RelationshipStatusData> outgoing = holder.getVrRelationship().all();
+        Map<UUID, RelationshipStatusData> outgoing = relationship.all();
         player.sendSystemMessage(Component.literal("Thinks of others (" + outgoing.size() + "):"));
         outgoing.forEach((target, data) ->
                 player.sendSystemMessage(Component.literal(" - " + nameOf(level, target) + ": " + describe(data))));
 
         List<String> incoming = new ArrayList<>();
         for (Villager other : level.getEntitiesOfClass(Villager.class, villager.getBoundingBox().inflate(INCOMING_RADIUS))) {
-            if (other == villager || !(other instanceof RelationshipHolder otherHolder)) continue;
-            RelationshipStatusData data = otherHolder.getVrRelationship().getData(id);
+            VillagerRelationship theirs = VillagerAttachments.relationship(other);
+            if (other == villager || theirs == null) continue;
+            RelationshipStatusData data = theirs.getData(id);
             if (data != null) incoming.add(" - " + other.getName().getString() + " (" + shortId(other.getUUID())
                     + "): " + describe(data));
         }

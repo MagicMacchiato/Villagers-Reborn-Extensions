@@ -1,5 +1,6 @@
-package com.magicmacchiato.vrextensions.Features;
+package com.magicmacchiato.vrextensions.Features.Mood;
 
+import com.magicmacchiato.vrextensions.Features.VillagerAttachments;
 import com.magicmacchiato.vrextensions.Network.MoodSyncPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,8 +12,8 @@ public final class MoodSync {
     private MoodSync() {}
 
     public static void send(ServerPlayer player, Villager villager) {
-        if (!(villager instanceof MoodHolder holder)) return;
-        Mood m = holder.getVrMood();
+        Mood m = VillagerAttachments.mood(villager);
+        if (m == null) return;
         PacketDistributor.sendToPlayer(player, new MoodSyncPacket(villager.getId(), m.getPositiveness(), m.getEagerness(), m.getSecurity()));
     }
 

@@ -1,6 +1,6 @@
 package com.magicmacchiato.vrextensions.Enums;
 
-import com.magicmacchiato.vrextensions.Features.Mood;
+import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 
 public enum Emotion {
     EXCITED,
