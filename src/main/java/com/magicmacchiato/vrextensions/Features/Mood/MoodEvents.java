@@ -1,7 +1,6 @@
 package com.magicmacchiato.vrextensions.Features.Mood;
 
 import com.magicmacchiato.vrextensions.Features.VillagerAttachments;
-import com.magicmacchiato.vrextensions.Features.VillagerEating;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.food.FoodData;
@@ -29,13 +28,6 @@ public class MoodEvents {
         if (food == null || food.getFoodLevel() > 0) return;
         if (villager.tickCount % STARVE_PERIOD != 0 || !villager.isAlive()) return;
         villager.hurt(villager.damageSources().starve(), STARVE_DAMAGE);
-    }
-
-    // TESTING ONLY - TODO: remove soon, together with VillagerEating.eatFromHandForTesting. At most one item a second.
-    @SubscribeEvent
-    public void onTestEating(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof Villager villager) || villager.level().isClientSide) return;
-        if (villager.isAlive() && villager.tickCount % 20 == 0) VillagerEating.eatFromHandForTesting(villager);
     }
 
     // Once per period: hunger drops, and mood drops with it (see Mood.applyHungerDecay). The turn is taken from the

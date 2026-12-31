@@ -367,6 +367,12 @@ public class TalkAction implements VillagerAction {
             this.listener = previousSpeaker;
         }
 
+        /** Not for a player: the run ends when the screen opens, before anything said can move the mood. */
+        @Override
+        public boolean teaches() {
+            return this.playerTarget == null;
+        }
+
         @Override
         public void stop(ServerLevel level, long gameTime) {
             setNextTalk(owner, gameTime + COOLDOWN_TICKS);

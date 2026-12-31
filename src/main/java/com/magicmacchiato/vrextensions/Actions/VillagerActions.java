@@ -23,6 +23,7 @@ public final class VillagerActions {
     private static final DeferredRegister<VillagerAction> ACTIONS = DeferredRegister.create(REGISTRY, MOD_ID);
 
     public static final DeferredHolder<VillagerAction, TalkAction> TALK = ACTIONS.register("talk", TalkAction::new);
+    public static final DeferredHolder<VillagerAction, EatAction> EAT = ACTIONS.register("eat", EatAction::new);
 
     /** Call from the mod constructor. */
     public static void init(IEventBus modBus) {

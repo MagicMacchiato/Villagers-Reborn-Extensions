@@ -11,4 +11,12 @@ public interface ActionRun {
 
     /** Called exactly once after {@link #start}, whether the run finished, timed out or was interrupted. */
     void stop(ServerLevel level, long gameTime);
+
+    /**
+     * False if what this run does to the villager cannot be measured when it ends (the effect comes later), so nothing
+     * should be learned from it. Asked after {@link #stop}.
+     */
+    default boolean teaches() {
+        return true;
+    }
 }

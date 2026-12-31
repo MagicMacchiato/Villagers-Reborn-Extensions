@@ -7,6 +7,7 @@ import com.magicmacchiato.vrextensions.Utils.Vectors;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -16,7 +17,10 @@ import net.neoforged.neoforge.registries.NewRegistryEvent;
 import net.neoforged.neoforge.registries.RegistryBuilder;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static com.magicmacchiato.vrextensions.VillagersRebornExtensionsMod.MOD_ID;
@@ -38,8 +42,10 @@ public final class Perceptions {
     /** The first condition, always 1. Not a registered perception. */
     public static final String BIAS = "bias";
 
-    /** MOCK - set value of every attribute: neutral mood, half hunger. */
-    public static final float SET_VALUE = 0f;
+    /** See {@link Attribute#tier}. */
+    private static final int SURVIVAL = 1;
+    private static final int SAFETY = 2;
+    private static final int INNER = 3;
 
     private static final float HALF_FOOD = 10f;
     private static final double PEOPLE_RADIUS = 16.0D;
@@ -48,9 +54,14 @@ public final class Perceptions {
 
     static {
         for (String axis : Vectors.MOODS) {
-            PERCEPTIONS.register(axis, () -> Perception.attribute(villager -> mood(villager, axis)));
+            int tier = axis.equals(Vectors.SECURITY) ? SAFETY : INNER;
+            // MOCK - set mood: 5.5 - G(3, 0.5), mostly 3..5, sometimes above the mood limit.
+            PERCEPTIONS.register(axis, () -> attribute(tier, villager -> mood(villager, axis),
+                    random -> leftSkewed(random, 5.5f, 3, 0.5f) / Mood.MOOD_LIMIT));
         }
-        PERCEPTIONS.register("hunger", () -> Perception.attribute(Perceptions::hunger));
+        // MOCK - set food level: 20 - G(6, 1), mean 14.
+        PERCEPTIONS.register("hunger", () -> attribute(SURVIVAL, Perceptions::hunger,
+                random -> foodScale(leftSkewed(random, 20f, 6, 1f))));
         PERCEPTIONS.register("people_around", () -> Perceptions::peopleAround);
     }
 
@@ -58,6 +69,32 @@ public final class Perceptions {
     public static void init(IEventBus modBus) {
         modBus.addListener((NewRegistryEvent event) -> event.register(REGISTRY));
         PERCEPTIONS.register(modBus);
+    }
+
+    private static Attribute attribute(int tier, Function<Villager, Float> sense, Function<RandomSource, Float> setValue) {
+        return new Attribute() {
+            @Override
+            public float sense(Villager villager) {
+                return sense.apply(villager);
+            }
+
+            @Override
+            public int tier() {
+                return tier;
+            }
+
+            @Override
+            public float rollSetValue(RandomSource random) {
+                return setValue.apply(random);
+            }
+        };
+    }
+
+    /** {@code top - G}, with G gamma distributed: a sum of {@code shape} exponentials of mean {@code scale}. */
+    private static float leftSkewed(RandomSource random, float top, int shape, float scale) {
+        double sum = 0;
+        for (int i = 0; i < shape; i++) sum -= Math.log(1.0 - random.nextDouble());
+        return (float) (top - scale * sum);
     }
 
     /** Mood / 5. */
@@ -69,7 +106,11 @@ public final class Perceptions {
     /** (Food level - 10) / 10. */
     private static float hunger(Villager villager) {
         FoodData food = VillagerAttachments.food(villager);
-        return food == null ? 0f : (food.getFoodLevel() - HALF_FOOD) / HALF_FOOD;
+        return food == null ? 0f : foodScale(food.getFoodLevel());
+    }
+
+    private static float foodScale(float foodLevel) {
+        return (foodLevel - HALF_FOOD) / HALF_FOOD;
     }
 
     /** 0 for nobody, 1 for {@link #CROWD} or more villagers and players within {@link #PEOPLE_RADIUS} blocks. */
@@ -93,27 +134,43 @@ public final class Perceptions {
         return Schemas.ATTRIBUTES;
     }
 
-    /** What one villager senses right now: x for a prediction, and how far each attribute is below its set value. */
-    public record Senses(NamedVector.Vector conditions, NamedVector.Vector deficits) {}
+    /**
+     * What one villager senses right now: x for a prediction, the value of each attribute, and how far each is below its
+     * set value. Deficits outside the lowest tier that has one are 0.
+     */
+    public record Senses(NamedVector.Vector conditions, NamedVector.Vector attributes, NamedVector.Vector deficits) {}
 
     public static Senses sense(Villager villager) {
         NamedVector.Vector x = conditions().newVector();
+        NamedVector.Vector values = attributes().newVector();
         NamedVector.Vector deficits = attributes().newVector();
+        SetValues setValues = VillagerAttachments.setValues(villager);
+        Map<String, Integer> tiers = new HashMap<>();
         x.set(BIAS, 1f);
         REGISTRY.holders().forEach(holder -> {
             String name = holder.key().location().toString();
             Perception perception = holder.value();
             float value = Math.max(-1f, Math.min(1f, perception.sense(villager)));
             x.set(name, value);
-            if (perception.isAttribute()) deficits.set(name, Math.max(0f, SET_VALUE - value));
+            if (!(perception instanceof Attribute attribute)) return;
+            values.set(name, value);
+            if (setValues == null) return;
+            float deficit = setValues.get(name, attribute, villager.getRandom()) - value;
+            if (deficit <= 0f) return;
+            deficits.set(name, deficit);
+            tiers.put(name, attribute.tier());
         });
-        return new Senses(x, deficits);
+        int active = tiers.values().stream().mapToInt(Integer::intValue).min().orElse(0);
+        tiers.forEach((name, tier) -> {
+            if (tier != active) deficits.set(name, 0f);
+        });
+        return new Senses(x, values, deficits);
     }
 
     /** Built on first use, when the registry is complete. */
     private static final class Schemas {
         static final NamedVector CONDITIONS = schema(perception -> true, BIAS);
-        static final NamedVector ATTRIBUTES = schema(Perception::isAttribute);
+        static final NamedVector ATTRIBUTES = schema(perception -> perception instanceof Attribute);
 
         private static NamedVector schema(Predicate<Perception> include, String... first) {
             List<String> names = new ArrayList<>(List.of(first));

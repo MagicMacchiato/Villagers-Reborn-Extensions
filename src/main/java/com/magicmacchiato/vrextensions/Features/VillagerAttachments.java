@@ -3,6 +3,7 @@ package com.magicmacchiato.vrextensions.Features;
 import com.javic.slimpatch.entity.FamilyVillager;
 import com.magicmacchiato.vrextensions.Actions.TalkHistory;
 import com.magicmacchiato.vrextensions.Learning.ActionWeights;
+import com.magicmacchiato.vrextensions.Learning.SetValues;
 import com.magicmacchiato.vrextensions.Features.Mood.Mood;
 import com.magicmacchiato.vrextensions.Features.Mood.MoodEvents;
 import net.minecraft.core.HolderLookup;
@@ -44,6 +45,8 @@ public final class VillagerAttachments {
             register("talk_history", TalkHistory::new, TalkHistory::save, TalkHistory::load);
     private static final DeferredHolder<AttachmentType<?>, AttachmentType<ActionWeights>> ACTION_WEIGHTS =
             register("action_weights", ActionWeights::new, ActionWeights::save, ActionWeights::load);
+    private static final DeferredHolder<AttachmentType<?>, AttachmentType<SetValues>> SET_VALUES =
+            register("set_values", SetValues::new, SetValues::save, SetValues::load);
     /**
      * The same hunger data players have (food level 0-20, saturation, exhaustion). {@link FoodData#tick} only accepts a
      * player, so it is drained by {@link MoodEvents#onTick}. Separate from vanilla {@code Villager.foodLevel}, which is
@@ -80,6 +83,11 @@ public final class VillagerAttachments {
     @Nullable
     public static ActionWeights actionWeights(Entity entity) {
         return get(entity, ACTION_WEIGHTS);
+    }
+
+    @Nullable
+    public static SetValues setValues(Entity entity) {
+        return get(entity, SET_VALUES);
     }
 
     @Nullable
